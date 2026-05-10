@@ -40,24 +40,48 @@ func main() {
 		},
 	}
 
-	tools := []openai.ChatCompletionToolUnionParam{{
-		OfFunction: &openai.ChatCompletionFunctionToolParam{
-			Function: openai.FunctionDefinitionParam{
-				Name:        "read_file",
-				Description: openai.String("Read and return the contents of a file given its path"),
-				Parameters: map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"file_path": map[string]any{
-							"type":        "string",
-							"description": "The path to the file to read",
+	tools := []openai.ChatCompletionToolUnionParam{
+		{
+			OfFunction: &openai.ChatCompletionFunctionToolParam{
+				Function: openai.FunctionDefinitionParam{
+					Name:        "read_file",
+					Description: openai.String("Read and return the contents of a file given its path"),
+					Parameters: map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"file_path": map[string]any{
+								"type":        "string",
+								"description": "The path to the file to read",
+							},
 						},
+						"required": []string{"file_path"},
 					},
-					"required": []string{"file_path"},
 				},
 			},
 		},
-	}}
+		{
+			OfFunction: &openai.ChatCompletionFunctionToolParam{
+				Function: openai.FunctionDefinitionParam{
+					Name:        "Write",
+					Description: openai.String("Write content to a file"),
+					Parameters: map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"file_path": map[string]any{
+								"type":        "string",
+								"description": "The path of the file to write to",
+							},
+							"content": map[string]any{
+								"type":        "string",
+								"description": "The content to write to the file",
+							},
+						},
+						"required": []string{"file_path", "content"},
+					},
+				},
+			},
+		},
+	}
 
 	client := openai.NewClient(option.WithAPIKey(apiKey), option.WithBaseURL(baseUrl))
 
@@ -104,22 +128,42 @@ func main() {
 }
 
 func handleToolCall(toolCall openai.ChatCompletionMessageToolCallUnion) string {
-	if toolCall.Type == "function" && toolCall.Function.Name == "read_file" {
+	if toolCall.Type == "function" {
+		if toolCall.Function.Name == "read_file" {
 
-		var args map[string]any
-		if err := json.Unmarshal([]byte(toolCall.Function.Arguments), &args); err != nil {
-			fmt.Fprintf(os.Stderr, "error unmarshalling tool call arguments: %v\n", err)
-			os.Exit(1)
+			var args map[string]any
+			if err := json.Unmarshal([]byte(toolCall.Function.Arguments), &args); err != nil {
+				fmt.Fprintf(os.Stderr, "error unmarshalling tool call arguments: %v\n", err)
+				os.Exit(1)
+			}
+
+			filePath := args["file_path"].(string)
+
+			content, err := os.ReadFile(filePath)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "error reading file: %v\n", err)
+				os.Exit(1)
+			}
+			return string(content)
 		}
+		if toolCall.Function.Name == "Write" {
 
-		filePath := args["file_path"].(string)
+			var args map[string]any
+			if err := json.Unmarshal([]byte(toolCall.Function.Arguments), &args); err != nil {
+				fmt.Fprintf(os.Stderr, "error unmarshalling tool call arguments: %v\n", err)
+				os.Exit(1)
+			}
 
-		content, err := os.ReadFile(filePath)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "error reading file: %v\n", err)
-			os.Exit(1)
+			filePath := args["file_path"].(string)
+			content := args["content"].(string)
+
+			if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+				fmt.Fprintf(os.Stderr, "error writing to file: %v\n", err)
+				os.Exit(1)
+			}
+			return string(content)
 		}
-		return string(content)
 	}
+
 	panic("Unknown tool call")
 }
