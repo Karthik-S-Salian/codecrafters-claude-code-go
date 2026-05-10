@@ -161,7 +161,7 @@ func handleToolCall(toolCall openai.ChatCompletionMessageToolCallUnion) string {
 				fmt.Fprintf(os.Stderr, "error writing to file: %v\n", err)
 				os.Exit(1)
 			}
-			return string(content)
+			return "File written successfully"
 		}
 	}
 
