@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -68,6 +69,26 @@ func main() {
 	}
 	if len(resp.Choices) == 0 {
 		panic("No choices in response")
+	}
+
+	for _, toolCall := range resp.Choices[0].Message.ToolCalls {
+		if toolCall.Type == "function" && toolCall.Function.Name == "read_file" {
+
+			var args map[string]any
+			if json.Unmarshal([]byte(toolCall.Function.Arguments), &args) != nil {
+				fmt.Fprintf(os.Stderr, "error unmarshalling tool call arguments: %v\n", err)
+				os.Exit(1)
+			}
+
+			filePath := args["file_path"].(string)
+
+			content, err := os.ReadFile(filePath)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "error reading file: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Printf("%s", string(content))
+		}
 	}
 
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
