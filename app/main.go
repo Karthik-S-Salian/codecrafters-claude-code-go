@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
@@ -77,6 +78,24 @@ func main() {
 							},
 						},
 						"required": []string{"file_path", "content"},
+					},
+				},
+			},
+		},
+		{
+			OfFunction: &openai.ChatCompletionFunctionToolParam{
+				Function: openai.FunctionDefinitionParam{
+					Name:        "Bash",
+					Description: openai.String("Execute a shell command"),
+					Parameters: map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"command": map[string]any{
+								"type":        "string",
+								"description": "The command to execute",
+							},
+						},
+						"required": []string{"command"},
 					},
 				},
 			},
@@ -163,7 +182,28 @@ func handleToolCall(toolCall openai.ChatCompletionMessageToolCallUnion) string {
 			}
 			return "File written successfully"
 		}
-	}
+		if toolCall.Function.Name == "Bash" {
+			var args map[string]any
+			if err := json.Unmarshal([]byte(toolCall.Function.Arguments), &args); err != nil {
+				fmt.Fprintf(os.Stderr, "error unmarshalling tool call arguments: %v\n", err)
+				os.Exit(1)
+			}
 
+			command := args["command"].(string)
+
+			output, err := executeCommand(command)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "error executing command: %v\n", err)
+				os.Exit(1)
+			}
+			return output
+		}
+	}
 	panic("Unknown tool call")
+}
+
+func executeCommand(command string) (string, error) {
+	cmd := fmt.Sprintf("%s 2>&1", command) // Redirect stderr to stdout
+	outputBytes, err := exec.Command("bash", "-c", cmd).Output()
+	return string(outputBytes), err
 }
