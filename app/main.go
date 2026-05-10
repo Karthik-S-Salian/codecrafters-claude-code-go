@@ -78,13 +78,13 @@ func main() {
 
 		if len(resp.Choices[0].Message.ToolCalls) > 0 {
 			for _, toolCall := range resp.Choices[0].Message.ToolCalls {
-				content:=handleToolCall(toolCall)
+				content := handleToolCall(toolCall)
 				messages = append(messages, openai.ChatCompletionMessageParamUnion{
-					OfToolCallResult: &openai.ChatCompletionToolCallResultMessageParam{
-						Content: openai.ChatCompletionToolCallResultMessageParamContentUnion{
+					OfTool: &openai.ChatCompletionToolMessageParam{
+						Content: openai.ChatCompletionToolMessageParamContentUnion{
 							OfString: openai.String(content),
 						},
-						ToolCall: toolCall,
+						ToolCallID: toolCall.ID,
 					},
 				})
 			}
@@ -99,7 +99,7 @@ func main() {
 
 }
 
-func handleToolCall(toolCall openai.ChatCompletionMessageToolCallUnion):String {
+func handleToolCall(toolCall openai.ChatCompletionMessageToolCallUnion) string {
 	if toolCall.Type == "function" && toolCall.Function.Name == "read_file" {
 
 		var args map[string]any
@@ -117,4 +117,5 @@ func handleToolCall(toolCall openai.ChatCompletionMessageToolCallUnion):String {
 		}
 		return string(content)
 	}
+	panic("Unknown tool call")
 }
