@@ -60,6 +60,7 @@ func main() {
 	}}
 
 	client := openai.NewClient(option.WithAPIKey(apiKey), option.WithBaseURL(baseUrl))
+
 	for {
 		resp, err := client.Chat.Completions.New(context.Background(),
 			openai.ChatCompletionNewParams{
@@ -72,9 +73,12 @@ func main() {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			os.Exit(1)
 		}
+
 		if len(resp.Choices) == 0 {
 			panic("No choices in response")
 		}
+
+		messages = append(messages, resp.Choices[0].Message.ToParam())
 
 		if len(resp.Choices[0].Message.ToolCalls) > 0 {
 			for _, toolCall := range resp.Choices[0].Message.ToolCalls {
